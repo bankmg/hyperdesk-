@@ -241,7 +241,7 @@ fun HoverBox(
 
 @Composable
 fun TaskbarContent(desk: Desk) {
-    Box(Modifier.fillMaxSize().background(C.bar)) {
+    Box(Modifier.fillMaxSize().background(C.bar.copy(alpha = desk.barOpacity / 100f))) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.
         Row(
@@ -267,8 +267,10 @@ fun TaskbarContent(desk: Desk) {
             }
             Spacer(Modifier.width(8.dp))
         }
-        HoverBox(Modifier.size(40.dp), onClick = { desk.back() }) { BackGlyph() }
-        HoverBox(Modifier.size(40.dp), onClick = { desk.showDesktop() }) { DesktopGlyph() }
+        if (desk.navButtons) {
+            HoverBox(Modifier.size(40.dp), onClick = { desk.back() }) { BackGlyph() }
+            HoverBox(Modifier.size(40.dp), onClick = { desk.showDesktop() }) { DesktopGlyph() }
+        }
         Spacer(Modifier.width(2.dp))
         HoverBox(Modifier.height(40.dp), selected = desk.quickOpen, onClick = { desk.toggleQuick() }) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -300,7 +302,7 @@ private fun AppButton(desk: Desk, e: BarEntry) {
         onClick = { desk.dismissPopup(); desk.hideTip(); desk.onBarClick(e.pkg) },
     ) {
         val lift by animateFloatAsState(if (hovered) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
-        Image(app.icon, app.label, Modifier.size(30.dp).graphicsLayer { translationY = -2.dp.toPx() * lift; scaleX = 1f + 0.08f * lift; scaleY = 1f + 0.08f * lift })
+        Image(app.icon, app.label, Modifier.size((Prefs.barSize * 30 / 48).dp).graphicsLayer { translationY = -2.dp.toPx() * lift; scaleX = 1f + 0.08f * lift; scaleY = 1f + 0.08f * lift })
         Box(Modifier.fillMaxSize().padding(bottom = 2.dp), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.size(indicator, 3.dp).clip(RoundedCornerShape(2.dp)).background(if (e.focused) C.accent else C.dim))
         }

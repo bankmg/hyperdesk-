@@ -76,6 +76,20 @@ object Prefs {
         get() = sp.getInt("accent", 0xFFFF6900.toInt())
         set(v) = sp.edit().putInt("accent", v).apply()
 
+    /** Taskbar height in dp. */
+    var barSize: Int
+        get() = sp.getInt("barSize", 48)
+        set(v) = sp.edit().putInt("barSize", v).apply()
+
+    /** Taskbar background opacity in percent. */
+    var barOpacity: Int
+        get() = sp.getInt("barOpacity", 100)
+        set(v) = sp.edit().putInt("barOpacity", v).apply()
+
+    var navButtons: Boolean
+        get() = sp.getBoolean("navButtons", true)
+        set(v) = sp.edit().putBoolean("navButtons", v).apply()
+
     var taskbarLeft: Boolean
         get() = sp.getBoolean("taskbarLeft", false)
         set(v) = sp.edit().putBoolean("taskbarLeft", v).apply()

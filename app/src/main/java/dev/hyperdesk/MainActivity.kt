@@ -181,6 +181,9 @@ class MainActivity : ComponentActivity() {
         var scale by remember { mutableStateOf(Prefs.scale) }
         var accent by remember { mutableStateOf(Prefs.accent) }
         var taskbarLeft by remember { mutableStateOf(Prefs.taskbarLeft) }
+        var barSize by remember { mutableStateOf(Prefs.barSize) }
+        var barOpacity by remember { mutableStateOf(Prefs.barOpacity) }
+        var navButtons by remember { mutableStateOf(Prefs.navButtons) }
         var dockDnd by remember { mutableStateOf(Prefs.dockDnd) }
         var photoVersion by remember { mutableStateOf(0) }
         onPhotoPicked = { wallpaper = -1; photoVersion++ }
@@ -369,6 +372,28 @@ class MainActivity : ComponentActivity() {
                                     },
                             )
                         }
+                    }
+                    Label("Taskbar size", 13.sp, C.dim)
+                    Row {
+                        listOf("Small" to 44, "Normal" to 48, "Large" to 60).forEach { (name, v) ->
+                            Pill(name, accent = barSize == v) {
+                                barSize = v; Prefs.barSize = v
+                                DeskService.instance?.desk?.applyBarSize()
+                            }
+                        }
+                    }
+                    Label("Taskbar opacity", 13.sp, C.dim)
+                    Row {
+                        listOf(50, 75, 100).forEach { v ->
+                            Pill("$v%", accent = barOpacity == v) {
+                                barOpacity = v; Prefs.barOpacity = v
+                                DeskService.instance?.desk?.barOpacity = v
+                            }
+                        }
+                    }
+                    Toggle("Back and desktop buttons", "Show them next to the clock.", navButtons) {
+                        navButtons = it; Prefs.navButtons = it
+                        DeskService.instance?.desk?.navButtons = it
                     }
                     Toggle("Taskbar on the left", "Start button and apps at the left edge instead of the middle.", taskbarLeft) {
                         taskbarLeft = it; Prefs.taskbarLeft = it
