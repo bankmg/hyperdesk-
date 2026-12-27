@@ -63,6 +63,7 @@ class Decor(private val desk: Desk) {
     private val handles = ArrayList<Pair<Int, View>>()
     private var handlesAt: Rect? = null
     private var stage: StageView? = null
+    private var root: VideoRoot? = null
     private val painter by lazy { BarPainter(ctx.resources.displayMetrics.density) }
 
     private companion object {
@@ -77,7 +78,10 @@ class Decor(private val desk: Desk) {
         // The stage is the one window that is always there (the taskbar goes away in full screen), so it keeps the monitor awake.
         val lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0, 0, touchable = false)
         lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        wm.addView(s, lp)
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        val r = VideoRoot(ctx, s, desk.deskArea)
+        wm.addView(r, lp)
+        root = r
         stage = s
     }
 
@@ -87,11 +91,12 @@ class Decor(private val desk: Desk) {
         bars.clear()
         handles.forEach { remove(it.second) }
         handles.clear()
-        stage?.let { remove(it) }
+        root?.let { remove(it) }
+        root = null
         stage = null
     }
 
-    fun reloadWallpaper() { stage?.reloadWallpaper() }
+    fun reloadWallpaper() { stage?.reloadWallpaper(); root?.reload() }
 
     /** [list] are the visible windows on the desk, top-most first. */
     fun update(list: List<Task>) {
@@ -615,7 +620,11 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
     )
 
     private val d = ctx.resources.displayMetrics.density
-    private var wins: List<Win> = emptyList()
+    var wins: List<Win> = emptyList()
+        private set
+    var onScene: (() -> Unit)? = null
+    private var videoOn = false
+    fun setVideo(v: Boolean) { videoOn = v; invalidate() }
 
     // The proxy: a stand-in for one window, drawn from its snapshot.
     private var proxy: RectF? = null
@@ -632,6 +641,34 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
     private var outline: Rect? = null
 
     private var wallpaper: Bitmap = Wallpaper.render(area.width(), area.height(), Prefs.wallpaper)
+    private var gif: android.graphics.drawable.AnimatedImageDrawable? = null
+
+    init { loadGif() }
+
+    /** Wallpaper -2 is the user's animated picture. */
+    private fun loadGif() {
+        gif?.stop()
+        gif?.callback = null
+        gif = null
+        if (Prefs.wallpaper != -2 || !Wallpaper.animated.exists()) return
+        gif = try {
+            android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(Wallpaper.animated))
+                as? android.graphics.drawable.AnimatedImageDrawable
+        } catch (_: Exception) { null }
+        gif?.let {
+            val scale = maxOf(area.width() / it.intrinsicWidth.toFloat(), area.height() / it.intrinsicHeight.toFloat())
+            val w = (it.intrinsicWidth * scale).toInt()
+            val h = (it.intrinsicHeight * scale).toInt()
+            val x = area.left + (area.width() - w) / 2
+            val y = area.top + (area.height() - h) / 2
+            it.setBounds(x, y, x + w, y + h)
+            it.callback = this
+            it.start()
+        }
+    }
+
+    override fun verifyDrawable(who: android.graphics.drawable.Drawable): Boolean = who === gif || super.verifyDrawable(who)
+
     private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF16181C.toInt() }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); setShadowLayer(30 * d, 0f, 10 * d, 0x8C000000.toInt()) }
     private val lift = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); setShadowLayer(48 * d, 0f, 18 * d, 0xB3000000.toInt()) }
@@ -646,10 +683,11 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
         ghostFill.color = (Prefs.accent and 0x00FFFFFF) or 0x24000000
         ghostLine.color = Prefs.accent
         wallpaper = Wallpaper.render(area.width(), area.height(), Prefs.wallpaper)
+        loadGif()
         invalidate()
     }
 
-    fun setScene(w: List<Win>) { wins = w; invalidate() }
+    fun setScene(w: List<Win>) { wins = w; invalidate(); onScene?.invoke() }
 
     /**
      * Show the stand-in at [r]. With [crop] the snapshot keeps its natural size ([naturalW] x [naturalH]) from
@@ -716,7 +754,13 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
         c.save()
         c.clipRect(area)
         for (w in wins) c.clipOutRect(w.rect)
-        c.drawBitmap(wallpaper, area.left.toFloat(), area.top.toFloat(), null)
+        val moving = gif
+        if (videoOn) {
+            // The video below shows through.
+        } else if (moving != null) {
+            moving.draw(c)
+            c.drawColor(0x33000000)
+        } else c.drawBitmap(wallpaper, area.left.toFloat(), area.top.toFloat(), null)
         c.restore()
 
         // Chrome for each window, bottom-most first, never painting over a window stacked above it.
@@ -778,6 +822,10 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
 /** Dark, low-contrast desktop backgrounds built from soft glows. */
 object Wallpaper {
     val names = listOf("Ember", "Aurora", "Graphite", "Dusk")
+
+    val video: java.io.File get() = java.io.File(Prefs.files, "wallpaper.mp4")
+
+    val animated: java.io.File get() = java.io.File(Prefs.files, "wallpaper.gif")
 
     val photo: java.io.File get() = java.io.File(Prefs.files, "wallpaper.jpg")
 
