@@ -86,6 +86,11 @@ object Prefs {
         get() = sp.getInt("barPct", 100)
         set(v) = sp.edit().putInt("barPct", v).apply()
 
+    /** 0 = off, 1 = clear glass, 2 = frosted glass. */
+    var glass: Int
+        get() = sp.getInt("glass", 0)
+        set(v) = sp.edit().putInt("glass", v).apply()
+
     var clearBar: Boolean
         get() = sp.getBoolean("clearBar", false)
         set(v) = sp.edit().putBoolean("clearBar", v).apply()

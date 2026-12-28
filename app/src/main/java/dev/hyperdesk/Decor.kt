@@ -74,7 +74,7 @@ class Decor(private val desk: Desk) {
 
     fun start() {
         if (stage != null) return
-        val wall = if (Prefs.clearBar) desk.screen else desk.deskArea
+        val wall = if (Prefs.clearBar || Prefs.glass > 0) desk.screen else desk.deskArea
         val s = StageView(ctx, painter, barH, wall)
         // The stage is the one window that is always there (the taskbar goes away in full screen), so it keeps the monitor awake.
         val lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0, 0, touchable = false)

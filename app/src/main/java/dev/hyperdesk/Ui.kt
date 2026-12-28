@@ -114,11 +114,14 @@ object C {
     /** Text colour that reads on top of [accent]. */
     val onAccent: Color get() = if (accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f > 0.6f) Color.Black else Color.White
     val accents = listOf(0xFFFF6900, 0xFF3B82F6, 0xFF22C55E, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6, 0xFFEAB308).map { it.toInt() }
+    var glass by mutableStateOf(0)
+        private set
     var clearBar by mutableStateOf(false)
         private set
 
     fun load() {
         clearBar = Prefs.clearBar
+        glass = Prefs.glass
         accent = Color(Prefs.accent)
         val w = Prefs.whiteTheme
         bar = Color(if (w) 0xFFF3F3F3 else 0xFF202020)
@@ -265,10 +268,19 @@ fun TaskbarContent(desk: Desk) {
     CompositionLocalProvider(LocalDensity provides Density(d.density * f, d.fontScale)) { TaskbarBody(desk) }
 }
 
+/** Imitation liquid glass: a see-through tint, a diagonal sheen and a bright rim. */
+private fun Modifier.glassPanel(shape: RoundedCornerShape, base: Color): Modifier =
+    clip(shape)
+        .background(base.copy(alpha = if (C.glass == 1) 0.28f else 0.68f))
+        .background(Brush.linearGradient(listOf(Color(0x40FFFFFF), Color.Transparent, Color(0x1AFFFFFF))))
+        .border(1.dp, Brush.verticalGradient(listOf(Color(0xB3FFFFFF), Color(0x1AFFFFFF))), shape)
+
 @Composable
 private fun TaskbarBody(desk: Desk) {
-    Box(Modifier.fillMaxSize().background(if (C.clearBar) Color.Transparent else C.bar)) {
-        if (!C.clearBar) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
+    val back = if (C.glass > 0) Modifier.padding(horizontal = 6.dp, vertical = 2.dp).glassPanel(RoundedCornerShape(14.dp), C.bar)
+        else Modifier.background(if (C.clearBar) Color.Transparent else C.bar)
+    Box(Modifier.fillMaxSize().then(back)) {
+        if (!C.clearBar && C.glass == 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.
         Row(
             Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -276,6 +288,8 @@ private fun TaskbarBody(desk: Desk) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HoverBox(Modifier.size(46.dp, 40.dp), selected = desk.menuOpen, onClick = { desk.toggleMenu() }) { StartGlyph() }
+            Spacer(Modifier.width(6.dp))
+            Pill("Search") { desk.toggleMenu() }
             Spacer(Modifier.width(6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 desk.entries.forEach { e -> key(e.pkg) { AppButton(desk, e) } }
@@ -403,7 +417,9 @@ fun StartMenuContent(desk: Desk) {
     val shape = RoundedCornerShape(8.dp)
     Appear {
     Column(
-        Modifier.fillMaxSize().clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(18.dp)
+        Modifier.fillMaxSize()
+            .then(if (C.glass > 0) Modifier.glassPanel(shape, C.surface) else Modifier.clip(shape).background(C.surface).border(1.dp, C.stroke, shape))
+            .padding(18.dp)
             .onPreviewKeyEvent {
                 if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (it.key) {

@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
         var iconSize by remember { mutableStateOf(Prefs.iconSize) }
         var clearBar by remember { mutableStateOf(Prefs.clearBar) }
         var barPct by remember { mutableStateOf(Prefs.barPct) }
+        var glass by remember { mutableStateOf(Prefs.glass) }
         val photoPreview = remember(photoVersion) { if (Wallpaper.photo.exists()) Wallpaper.render(480, 200, -1).asImageBitmap() else null }
         var autoTouchpad by remember { mutableStateOf(Prefs.autoTouchpad) }
         var autoKeyboard by remember { mutableStateOf(Prefs.autoKeyboard) }
@@ -401,6 +402,12 @@ class MainActivity : ComponentActivity() {
                     Row {
                         listOf(45, 85, 100).forEach { v ->
                             Pill("$v%", accent = barPct == v) { barPct = v; Prefs.barPct = v }
+                        }
+                    }
+                    Label("Liquid glass (restart the desktop to apply)", 13.sp, C.dim)
+                    Row {
+                        listOf("Off", "Clear", "Frosted").forEachIndexed { i, name ->
+                            Pill(name, accent = glass == i) { glass = i; Prefs.glass = i; C.load() }
                         }
                     }
                     Toggle("Transparent taskbar", "Restart the desktop to apply.", clearBar) {
