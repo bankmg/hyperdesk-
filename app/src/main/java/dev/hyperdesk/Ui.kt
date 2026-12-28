@@ -102,13 +102,6 @@ object C {
         private set
     var surface by mutableStateOf(Color(0xFF1B1E24))
         private set
-    /** Name, taskbar colour, panel colour. All dark, so the white text stays readable. */
-    val tones = listOf(
-        Triple("Default", 0xFF14161A, 0xFF1B1E24), Triple("Black", 0xFF000000, 0xFF101010),
-        Triple("Navy", 0xFF0F172A, 0xFF1E293B), Triple("Forest", 0xFF0F1F17, 0xFF183025),
-        Triple("Plum", 0xFF1E1326, 0xFF2B1D36),
-    )
-    val barColors = listOf(0L, 0xFF202020, 0xFF1D4ED8, 0xFF7F1D1D, 0xFF14532D, 0xFF581C87).map { it.toInt() }
     val field = Color(0x14FFFFFF)
     val hover = Color(0x1AFFFFFF)
     val active = Color(0x29FFFFFF)
@@ -120,12 +113,16 @@ object C {
     val accents = listOf(0xFFFF6900, 0xFF3B82F6, 0xFF22C55E, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6, 0xFFEAB308).map { it.toInt() }
     fun load() {
         accent = Color(Prefs.accent)
-        val t = tones[Prefs.tone.coerceIn(0, tones.lastIndex)]
-        bar = if (Prefs.barColor != 0) Color(Prefs.barColor) else Color(t.second)
-        surface = Color(t.third)
+        val w = Prefs.whiteTheme
+        bar = Color(if (w) 0xFFF3F4F6 else 0xFF14161A)
+        surface = Color(if (w) 0xFFFFFFFF else 0xFF1B1E24)
+        text = Color(if (w) 0xFF111827 else 0xFFF2F3F5)
+        dim = Color(if (w) 0xFF4B5563 else 0xFF9AA0A6)
     }
-    val text = Color(0xFFF2F3F5)
-    val dim = Color(0xFF9AA0A6)
+    var text by mutableStateOf(Color(0xFFF2F3F5))
+        private set
+    var dim by mutableStateOf(Color(0xFF9AA0A6))
+        private set
     val danger = Color(0xFFFF7A7A)
     val ok = Color(0xFF4ADE80)
 }
@@ -255,7 +252,7 @@ fun HoverBox(
 
 @Composable
 fun TaskbarContent(desk: Desk) {
-    Box(Modifier.fillMaxSize().background(C.bar.copy(alpha = desk.barOpacity / 100f))) {
+    Box(Modifier.fillMaxSize().background(C.bar)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.
         Row(
@@ -263,7 +260,7 @@ fun TaskbarContent(desk: Desk) {
             horizontalArrangement = if (desk.taskbarLeft) Arrangement.Start else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HoverBox(Modifier.size(46.dp, (Prefs.barSize - 8).dp), selected = desk.menuOpen, onClick = { desk.toggleMenu() }) { StartGlyph() }
+            HoverBox(Modifier.size(46.dp, 40.dp), selected = desk.menuOpen, onClick = { desk.toggleMenu() }) { StartGlyph() }
             Spacer(Modifier.width(6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 desk.entries.forEach { e -> key(e.pkg) { AppButton(desk, e) } }
@@ -281,10 +278,8 @@ fun TaskbarContent(desk: Desk) {
             }
             Spacer(Modifier.width(8.dp))
         }
-        if (desk.navButtons) {
-            HoverBox(Modifier.size(40.dp), onClick = { desk.back() }) { BackGlyph() }
-            HoverBox(Modifier.size(40.dp), onClick = { desk.showDesktop() }) { DesktopGlyph() }
-        }
+        HoverBox(Modifier.size(40.dp), onClick = { desk.back() }) { BackGlyph() }
+        HoverBox(Modifier.size(40.dp), onClick = { desk.showDesktop() }) { DesktopGlyph() }
         Spacer(Modifier.width(2.dp))
         HoverBox(Modifier.height(40.dp), selected = desk.quickOpen, onClick = { desk.toggleQuick() }) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +303,7 @@ private fun AppButton(desk: Desk, e: BarEntry) {
     }
     val indicator by animateDpAsState(if (e.focused) 18.dp else if (e.running) 6.dp else 0.dp, label = "indicator")
     HoverBox(
-        Modifier.padding(horizontal = 2.dp).size((Prefs.barSize - 2).dp, (Prefs.barSize - 6).dp).onGloballyPositioned { x = it.positionInWindow().x.toInt() },
+        Modifier.padding(horizontal = 2.dp).size(46.dp, 42.dp).onGloballyPositioned { x = it.positionInWindow().x.toInt() },
         selected = e.focused,
         onSecondary = { desk.showPopup(x, desk.menuFor(e)) },
         onTertiary = { desk.closeApp(e.pkg) },
@@ -316,7 +311,7 @@ private fun AppButton(desk: Desk, e: BarEntry) {
         onClick = { desk.dismissPopup(); desk.hideTip(); desk.onBarClick(e.pkg) },
     ) {
         val lift by animateFloatAsState(if (hovered) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
-        Image(app.icon, app.label, Modifier.size((Prefs.barSize * 30 / 48).dp).graphicsLayer { translationY = -2.dp.toPx() * lift; scaleX = 1f + 0.08f * lift; scaleY = 1f + 0.08f * lift })
+        Image(app.icon, app.label, Modifier.size(30.dp).graphicsLayer { translationY = -2.dp.toPx() * lift; scaleX = 1f + 0.08f * lift; scaleY = 1f + 0.08f * lift })
         Box(Modifier.fillMaxSize().padding(bottom = 2.dp), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.size(indicator, 3.dp).clip(RoundedCornerShape(2.dp)).background(if (e.focused) C.accent else C.dim))
         }
@@ -380,6 +375,7 @@ private fun Clock() {
 @Composable
 fun StartMenuContent(desk: Desk) {
     var q by remember { mutableStateOf("") }
+    var toDesktop by remember { mutableStateOf(true) }
     val apps = Apps.all
     val filtered = remember(q, apps) {
         if (q.isBlank()) apps else apps.filter { it.label.contains(q.trim(), ignoreCase = true) }
@@ -445,7 +441,7 @@ fun StartMenuContent(desk: Desk) {
                 items(filtered, key = { it.pkg }) { app ->
                     HoverBox(
                         Modifier.padding(3.dp).fillMaxWidth().height(96.dp), radius = 12.dp,
-                        onSecondary = { desk.togglePin(app.pkg) }, onClick = { desk.launch(app.pkg) },
+                        onSecondary = { if (toDesktop) desk.decor.toggleDesktopIcon(app.pkg) else desk.togglePin(app.pkg) }, onClick = { desk.launch(app.pkg) },
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(6.dp)) {
                             Image(app.icon, null, Modifier.size(44.dp))
@@ -466,7 +462,7 @@ fun StartMenuContent(desk: Desk) {
                 Pill(if (desk.panelOff) "Turn phone screen on" else "Turn phone screen off") { desk.setPanel(desk.panelOff) }
             }
             Spacer(Modifier.weight(1f))
-            Label("Right-click an app to pin it", 11.sp, C.dim)
+            Pill(if (toDesktop) "Right-click: add to desktop" else "Right-click: pin to taskbar") { toDesktop = !toDesktop }
         }
     }
     }

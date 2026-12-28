@@ -26,7 +26,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
 
     private val density get() = ctx.resources.displayMetrics.density
     fun dp(v: Int) = (v * density + 0.5f).toInt()
-    val barH get() = dp(Prefs.barSize)
+    val barH get() = dp(48)
 
     val screen: Rect get() = wm.maximumWindowMetrics.bounds
     /** Everything above the taskbar. */
@@ -46,11 +46,6 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
     var panelOff by mutableStateOf(false)
         private set
     var taskbarLeft by mutableStateOf(Prefs.taskbarLeft)
-    var barOpacity by mutableStateOf(Prefs.barOpacity)
-    var navButtons by mutableStateOf(Prefs.navButtons)
-
-    /** Re-creates the taskbar window after its height changes. */
-    fun applyBarSize() { if (taskbar.showing) { taskbar.hide(); showTaskbar() } }
 
     // Exclusive full screen: one window covers the whole monitor, with no title bar and no taskbar.
     var fullscreenId = -1

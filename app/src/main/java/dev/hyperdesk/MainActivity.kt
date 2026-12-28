@@ -1,6 +1,5 @@
 package dev.hyperdesk
 
-import androidx.compose.foundation.horizontalScroll
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -194,15 +193,11 @@ class MainActivity : ComponentActivity() {
         var scale by remember { mutableStateOf(Prefs.scale) }
         var accent by remember { mutableStateOf(Prefs.accent) }
         var taskbarLeft by remember { mutableStateOf(Prefs.taskbarLeft) }
-        var barSize by remember { mutableStateOf(Prefs.barSize) }
-        var barOpacity by remember { mutableStateOf(Prefs.barOpacity) }
-        var navButtons by remember { mutableStateOf(Prefs.navButtons) }
-        var tone by remember { mutableStateOf(Prefs.tone) }
-        var barColor by remember { mutableStateOf(Prefs.barColor) }
         var dockDnd by remember { mutableStateOf(Prefs.dockDnd) }
         var photoVersion by remember { mutableStateOf(0) }
         onPhotoPicked = { wallpaper = -1; photoVersion++ }
         onVideoPicked = { wallpaper = -3 }
+        var white by remember { mutableStateOf(Prefs.whiteTheme) }
         val photoPreview = remember(photoVersion) { if (Wallpaper.photo.exists()) Wallpaper.render(480, 200, -1).asImageBitmap() else null }
         var autoTouchpad by remember { mutableStateOf(Prefs.autoTouchpad) }
         var autoKeyboard by remember { mutableStateOf(Prefs.autoKeyboard) }
@@ -390,39 +385,8 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    Label("Colour tone", 13.sp, C.dim)
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        C.tones.forEachIndexed { i, t ->
-                            Pill(t.first, accent = tone == i) { tone = i; Prefs.tone = i; C.load() }
-                        }
-                    }
-                    Label("Taskbar colour", 13.sp, C.dim)
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        C.barColors.zip(listOf("Auto", "Grey", "Blue", "Red", "Green", "Purple")).forEach { (v, name) ->
-                            Pill(name, accent = barColor == v) { barColor = v; Prefs.barColor = v; C.load() }
-                        }
-                    }
-                    Label("Taskbar size", 13.sp, C.dim)
-                    Row {
-                        listOf("Small" to 44, "Normal" to 48, "Large" to 60).forEach { (name, v) ->
-                            Pill(name, accent = barSize == v) {
-                                barSize = v; Prefs.barSize = v
-                                DeskService.instance?.desk?.applyBarSize()
-                            }
-                        }
-                    }
-                    Label("Taskbar opacity", 13.sp, C.dim)
-                    Row {
-                        listOf(50, 75, 100).forEach { v ->
-                            Pill("$v%", accent = barOpacity == v) {
-                                barOpacity = v; Prefs.barOpacity = v
-                                DeskService.instance?.desk?.barOpacity = v
-                            }
-                        }
-                    }
-                    Toggle("Back and desktop buttons", "Show them next to the clock.", navButtons) {
-                        navButtons = it; Prefs.navButtons = it
-                        DeskService.instance?.desk?.navButtons = it
+                    Toggle("White theme", "Light taskbar and panels.", white) {
+                        white = it; Prefs.whiteTheme = it; C.load()
                     }
                     Toggle("Taskbar on the left", "Start button and apps at the left edge instead of the middle.", taskbarLeft) {
                         taskbarLeft = it; Prefs.taskbarLeft = it

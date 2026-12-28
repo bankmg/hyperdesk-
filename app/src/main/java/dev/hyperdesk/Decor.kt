@@ -83,6 +83,8 @@ class Decor(private val desk: Desk) {
         wm.addView(r, lp)
         root = r
         stage = s
+        s.onIcons = { syncIcons() }
+        s.post { syncIcons() }
     }
 
     fun stop() {
@@ -92,6 +94,7 @@ class Decor(private val desk: Desk) {
         handles.forEach { remove(it.second) }
         handles.clear()
         root?.let { remove(it) }
+        clearIcons()
         root = null
         stage = null
     }
@@ -149,6 +152,61 @@ class Decor(private val desk: Desk) {
                 )
             },
         )
+    }
+
+    // Desktop icons: one small window each, hidden while an app window overlaps it.
+    private val icons = LinkedHashMap<String, Pair<View, Rect>>()
+
+    fun toggleDesktopIcon(pkg: String) {
+        val now = Prefs.desktopApps
+        Prefs.desktopApps = if (pkg in now) now - pkg else now + pkg
+        clearIcons()
+        syncIcons()
+    }
+
+    private fun clearIcons() {
+        icons.values.forEach { remove(it.first) }
+        icons.clear()
+    }
+
+    private fun syncIcons() {
+        val s = stage ?: return
+        val d = ctx.resources.displayMetrics.density
+        val w = (84 * d).toInt()
+        val h = (92 * d).toInt()
+        val area = desk.deskArea
+        val rows = maxOf(1, area.height() / h)
+        Prefs.desktopApps.forEachIndexed { i, pkg ->
+            if (pkg in icons) return@forEachIndexed
+            val app = Apps.get(ctx, pkg) ?: return@forEachIndexed
+            val x = area.left + (i / rows) * w
+            val y = area.top + (i % rows) * h
+            val view = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(android.widget.ImageView(ctx).apply { setImageBitmap(app.icon.asAndroidBitmap()) }, (48 * d).toInt(), (48 * d).toInt())
+                addView(android.widget.TextView(ctx).apply {
+                    text = app.label
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER
+                    setTextColor(-1)
+                    setShadowLayer(4f, 0f, 1f, -0x1000000)
+                })
+                setOnClickListener { desk.launch(pkg) }
+                // Long press or right-click removes the shortcut.
+                setOnLongClickListener { post { toggleDesktopIcon(pkg) }; true }
+                setOnContextClickListener { post { toggleDesktopIcon(pkg) }; true }
+            }
+            try {
+                wm.addView(view, params(w, h, x, y))
+                icons[pkg] = view to Rect(x, y, x + w, y + h)
+            } catch (_: Exception) {}
+        }
+        for ((view, rect) in icons.values) {
+            view.visibility = if (s.wins.any { Rect.intersects(it.rect, rect) }) View.GONE else View.VISIBLE
+        }
     }
 
     private fun remove(v: View) = try { wm.removeViewImmediate(v) } catch (_: Exception) {}
@@ -623,6 +681,7 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
     var wins: List<Win> = emptyList()
         private set
     var onScene: (() -> Unit)? = null
+    var onIcons: (() -> Unit)? = null
     private var videoOn = false
     fun setVideo(v: Boolean) { videoOn = v; invalidate() }
 
@@ -641,34 +700,6 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
     private var outline: Rect? = null
 
     private var wallpaper: Bitmap = Wallpaper.render(area.width(), area.height(), Prefs.wallpaper)
-    private var gif: android.graphics.drawable.AnimatedImageDrawable? = null
-
-    init { loadGif() }
-
-    /** Wallpaper -2 is the user's animated picture. */
-    private fun loadGif() {
-        gif?.stop()
-        gif?.callback = null
-        gif = null
-        if (Prefs.wallpaper != -2 || !Wallpaper.animated.exists()) return
-        gif = try {
-            android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(Wallpaper.animated))
-                as? android.graphics.drawable.AnimatedImageDrawable
-        } catch (_: Exception) { null }
-        gif?.let {
-            val scale = maxOf(area.width() / it.intrinsicWidth.toFloat(), area.height() / it.intrinsicHeight.toFloat())
-            val w = (it.intrinsicWidth * scale).toInt()
-            val h = (it.intrinsicHeight * scale).toInt()
-            val x = area.left + (area.width() - w) / 2
-            val y = area.top + (area.height() - h) / 2
-            it.setBounds(x, y, x + w, y + h)
-            it.callback = this
-            it.start()
-        }
-    }
-
-    override fun verifyDrawable(who: android.graphics.drawable.Drawable): Boolean = who === gif || super.verifyDrawable(who)
-
     private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF16181C.toInt() }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); setShadowLayer(30 * d, 0f, 10 * d, 0x8C000000.toInt()) }
     private val lift = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); setShadowLayer(48 * d, 0f, 18 * d, 0xB3000000.toInt()) }
@@ -683,11 +714,10 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
         ghostFill.color = (Prefs.accent and 0x00FFFFFF) or 0x24000000
         ghostLine.color = Prefs.accent
         wallpaper = Wallpaper.render(area.width(), area.height(), Prefs.wallpaper)
-        loadGif()
         invalidate()
     }
 
-    fun setScene(w: List<Win>) { wins = w; invalidate(); onScene?.invoke() }
+    fun setScene(w: List<Win>) { wins = w; invalidate(); onScene?.invoke(); onIcons?.invoke() }
 
     /**
      * Show the stand-in at [r]. With [crop] the snapshot keeps its natural size ([naturalW] x [naturalH]) from
@@ -754,13 +784,7 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
         c.save()
         c.clipRect(area)
         for (w in wins) c.clipOutRect(w.rect)
-        val moving = gif
-        if (videoOn) {
-            // The video below shows through.
-        } else if (moving != null) {
-            moving.draw(c)
-            c.drawColor(0x33000000)
-        } else c.drawBitmap(wallpaper, area.left.toFloat(), area.top.toFloat(), null)
+        if (!videoOn) c.drawBitmap(wallpaper, area.left.toFloat(), area.top.toFloat(), null)
         c.restore()
 
         // Chrome for each window, bottom-most first, never painting over a window stacked above it.
@@ -824,8 +848,6 @@ object Wallpaper {
     val names = listOf("Ember", "Aurora", "Graphite", "Dusk")
 
     val video: java.io.File get() = java.io.File(Prefs.files, "wallpaper.mp4")
-
-    val animated: java.io.File get() = java.io.File(Prefs.files, "wallpaper.gif")
 
     val photo: java.io.File get() = java.io.File(Prefs.files, "wallpaper.jpg")
 
