@@ -198,6 +198,8 @@ class MainActivity : ComponentActivity() {
         onPhotoPicked = { wallpaper = -1; photoVersion++ }
         onVideoPicked = { wallpaper = -3 }
         var white by remember { mutableStateOf(Prefs.whiteTheme) }
+        var iconSize by remember { mutableStateOf(Prefs.iconSize) }
+        var clearBar by remember { mutableStateOf(Prefs.clearBar) }
         val photoPreview = remember(photoVersion) { if (Wallpaper.photo.exists()) Wallpaper.render(480, 200, -1).asImageBitmap() else null }
         var autoTouchpad by remember { mutableStateOf(Prefs.autoTouchpad) }
         var autoKeyboard by remember { mutableStateOf(Prefs.autoKeyboard) }
@@ -384,6 +386,18 @@ class MainActivity : ComponentActivity() {
                                     },
                             )
                         }
+                    }
+                    Label("Desktop icon size", 13.sp, C.dim)
+                    Row {
+                        listOf("Small" to 36, "Medium" to 48, "Large" to 64).forEach { (name, v) ->
+                            Pill(name, accent = iconSize == v) {
+                                iconSize = v; Prefs.iconSize = v
+                                DeskService.instance?.desk?.decor?.refreshIcons()
+                            }
+                        }
+                    }
+                    Toggle("Transparent taskbar", "Show only the icons.", clearBar) {
+                        clearBar = it; Prefs.clearBar = it; C.load()
                     }
                     Toggle("White theme", "Light taskbar and panels.", white) {
                         white = it; Prefs.whiteTheme = it; C.load()

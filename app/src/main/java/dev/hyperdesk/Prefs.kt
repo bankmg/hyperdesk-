@@ -73,8 +73,17 @@ object Prefs {
         set(v) = sp.edit().putBoolean("onboarded", v).apply()
 
     var accent: Int
-        get() = sp.getInt("accent", 0xFFFF6900.toInt())
+        get() = sp.getInt("accent", 0xFF0078D4.toInt())
         set(v) = sp.edit().putInt("accent", v).apply()
+
+    /** Desktop icon size in dp. */
+    var iconSize: Int
+        get() = sp.getInt("iconSize", 48)
+        set(v) = sp.edit().putInt("iconSize", v).apply()
+
+    var clearBar: Boolean
+        get() = sp.getBoolean("clearBar", false)
+        set(v) = sp.edit().putBoolean("clearBar", v).apply()
 
     var whiteTheme: Boolean
         get() = sp.getBoolean("whiteTheme", false)

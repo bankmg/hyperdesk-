@@ -111,11 +111,15 @@ object C {
     /** Text colour that reads on top of [accent]. */
     val onAccent: Color get() = if (accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f > 0.6f) Color.Black else Color.White
     val accents = listOf(0xFFFF6900, 0xFF3B82F6, 0xFF22C55E, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6, 0xFFEAB308).map { it.toInt() }
+    var clearBar by mutableStateOf(false)
+        private set
+
     fun load() {
+        clearBar = Prefs.clearBar
         accent = Color(Prefs.accent)
         val w = Prefs.whiteTheme
-        bar = Color(if (w) 0xFFF3F4F6 else 0xFF14161A)
-        surface = Color(if (w) 0xFFFFFFFF else 0xFF1B1E24)
+        bar = Color(if (w) 0xFFF3F3F3 else 0xFF202020)
+        surface = Color(if (w) 0xFFFBFBFB else 0xFF2C2C2C)
         text = Color(if (w) 0xFF111827 else 0xFFF2F3F5)
         dim = Color(if (w) 0xFF4B5563 else 0xFF9AA0A6)
     }
@@ -252,8 +256,8 @@ fun HoverBox(
 
 @Composable
 fun TaskbarContent(desk: Desk) {
-    Box(Modifier.fillMaxSize().background(C.bar)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
+    Box(Modifier.fillMaxSize().background(if (C.clearBar) Color.Transparent else C.bar)) {
+        if (!C.clearBar) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.
         Row(
             Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -376,6 +380,7 @@ private fun Clock() {
 fun StartMenuContent(desk: Desk) {
     var q by remember { mutableStateOf("") }
     var toDesktop by remember { mutableStateOf(true) }
+    var showAll by remember { mutableStateOf(false) }
     val apps = Apps.all
     val filtered = remember(q, apps) {
         if (q.isBlank()) apps else apps.filter { it.label.contains(q.trim(), ignoreCase = true) }
@@ -384,7 +389,7 @@ fun StartMenuContent(desk: Desk) {
     fun run(r: Search.Result) { desk.hideMenu(); r.action(desk) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { try { focus.requestFocus() } catch (_: Exception) {} }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(8.dp)
     Appear {
     Column(
         Modifier.fillMaxSize().clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(18.dp)
@@ -403,7 +408,7 @@ fun StartMenuContent(desk: Desk) {
             },
     ) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.field).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(C.field).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph(Icon.Search, C.dim, 16.dp)
@@ -431,20 +436,29 @@ fun StartMenuContent(desk: Desk) {
                 }
             }
         }
-        Label(if (q.isBlank()) "All apps" else "Apps", 12.sp, C.dim, FontWeight.Medium, Modifier.padding(start = 6.dp, bottom = 6.dp))
+        val asList = showAll && q.isBlank()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(if (q.isNotBlank()) "Results" else if (showAll) "All apps" else "Apps", 14.sp, C.text, FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            if (q.isBlank()) Pill(if (showAll) "‹ Back" else "All apps ›") { showAll = !showAll }
+        }
         if (filtered.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Label(if (apps.isEmpty()) "Loading apps…" else "No apps match \"$q\"", 13.sp, C.dim)
             }
         } else {
-            LazyVerticalGrid(GridCells.Fixed(5), Modifier.weight(1f).fillMaxWidth()) {
-                items(filtered, key = { it.pkg }) { app ->
+            LazyVerticalGrid(GridCells.Fixed(if (asList) 1 else 6), Modifier.weight(1f).fillMaxWidth()) {
+                items(if (q.isBlank() && !showAll) filtered.take(18) else filtered, key = { it.pkg }) { app ->
                     HoverBox(
-                        Modifier.padding(3.dp).fillMaxWidth().height(96.dp), radius = 12.dp,
+                        Modifier.padding(3.dp).fillMaxWidth().height(if (asList) 48.dp else 90.dp), radius = 6.dp,
                         onSecondary = { if (toDesktop) desk.decor.toggleDesktopIcon(app.pkg) else desk.togglePin(app.pkg) }, onClick = { desk.launch(app.pkg) },
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(6.dp)) {
-                            Image(app.icon, null, Modifier.size(44.dp))
+                        if (asList) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Image(app.icon, null, Modifier.size(28.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Label(app.label, 14.sp, C.text, maxLines = 1)
+                        } else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(6.dp)) {
+                            Image(app.icon, null, Modifier.size(36.dp))
                             Spacer(Modifier.height(8.dp))
                             Label(app.label, 12.sp, C.text, maxLines = 1, align = TextAlign.Center)
                         }
@@ -453,8 +467,10 @@ fun StartMenuContent(desk: Desk) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.stroke))
+        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("HyperDesk settings") {
+            Pill("Settings") {
                 desk.hideMenu()
                 desk.launch(desk.ctx.packageName)
             }
@@ -474,7 +490,7 @@ fun Pill(text: String, accent: Boolean = false, onClick: () -> Unit) {
     val hovered by src.collectIsHoveredAsState()
     val bg = if (accent) C.accent else if (hovered) C.active else C.field
     Box(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick)
+        Modifier.clip(RoundedCornerShape(8.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
     ) { Label(text, 13.sp, if (accent) C.onAccent else C.text, FontWeight.Medium) }
 }
@@ -483,7 +499,7 @@ fun Pill(text: String, accent: Boolean = false, onClick: () -> Unit) {
 
 @Composable
 fun PopupContent(items: List<MenuItem>, dismiss: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(8.dp)
     Appear(TransformOrigin(0f, 1f)) {
     Column(Modifier.width(240.dp).clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(6.dp)) {
         items.forEach { item ->
@@ -502,7 +518,7 @@ fun PopupContent(items: List<MenuItem>, dismiss: () -> Unit) {
 
 @Composable
 fun SwitcherContent(desk: Desk) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(8.dp)
     Appear(TransformOrigin(0.5f, 0.5f)) {
         Row(
             Modifier.clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(14.dp),
@@ -511,7 +527,7 @@ fun SwitcherContent(desk: Desk) {
             desk.switcher.take(8).forEachIndexed { i, t ->
                 val app = Apps.get(desk.ctx, t.pkg)
                 val sel = i == desk.switcherIndex
-                val cell = RoundedCornerShape(14.dp)
+                val cell = RoundedCornerShape(8.dp)
                 val ring by animateColorAsState(if (sel) C.accent else Color.Transparent, tween(110), label = "ring")
                 Column(
                     Modifier.width(236.dp).clip(cell).background(if (sel) C.active else Color.Transparent).border(2.dp, ring, cell).padding(10.dp),
@@ -556,7 +572,7 @@ fun FullscreenPill(desk: Desk) {
 
 @Composable
 fun ToastContent(text: String) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(8.dp)
     Box(Modifier.clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(horizontal = 18.dp, vertical = 12.dp)) {
         Label(text, 13.sp, C.text, FontWeight.Medium)
     }
@@ -586,7 +602,7 @@ fun TipContent(text: String, preview: androidx.compose.ui.graphics.ImageBitmap? 
 @Composable
 fun NotifToastContent(desk: Desk) {
     val n = desk.toastNotif ?: return
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(8.dp)
     key(n.key, n.time) {
         Appear(TransformOrigin(1f, 0f)) {
             Box(Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.stroke, shape)) {
@@ -602,7 +618,7 @@ private fun NotifRow(desk: Desk, n: Notif, modifier: Modifier = Modifier, big: B
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (hovered) C.hover else Color.Transparent)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (hovered) C.hover else Color.Transparent)
             .hoverable(src).mouseClick(onSecondary = { Notifs.dismiss(n); desk.dismissNotifToast() }) { desk.openNotification(n) }
             .padding(horizontal = 12.dp, vertical = if (big) 12.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -646,7 +662,7 @@ fun QuickPanelContent(desk: Desk) {
     val battery = remember {
         ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(8.dp)
     Appear(TransformOrigin(1f, 1f)) {
         Column(
             Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(18.dp),
@@ -680,7 +696,7 @@ fun QuickPanelContent(desk: Desk) {
             }
 
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.field).padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(C.field).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Glyph(Icon.Volume, C.text, 18.dp)
@@ -703,7 +719,7 @@ fun QuickPanelContent(desk: Desk) {
 
             val notifs = Notifs.list
             if (notifs.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.field).padding(6.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(C.field).padding(6.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Label("Notifications", 12.sp, C.dim, FontWeight.Medium, Modifier.weight(1f))
                         HoverBox(Modifier.height(26.dp), radius = 8.dp, onClick = { Notifs.clear() }) {
@@ -755,7 +771,7 @@ private fun Tile(modifier: Modifier, icon: Icon, text: String, on: Boolean, onCl
     val press by animateFloatAsState(if (hovered) 1f else 0f, tween(120), label = "tilePress")
     Row(
         modifier.graphicsLayer { scaleX = 1f + 0.015f * press; scaleY = 1f + 0.015f * press }
-            .clip(RoundedCornerShape(14.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick)
+            .clip(RoundedCornerShape(8.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -790,7 +806,7 @@ private fun MediaButton(modifier: Modifier, icon: Icon, onClick: () -> Unit) {
     val hovered by src.collectIsHoveredAsState()
     val bg by animateColorAsState(if (hovered) C.active else C.field, tween(140), label = "media")
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick).padding(vertical = 12.dp),
+        modifier.clip(RoundedCornerShape(8.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick).padding(vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) { Glyph(icon, C.text, 16.dp) }
 }
