@@ -74,12 +74,13 @@ class Decor(private val desk: Desk) {
 
     fun start() {
         if (stage != null) return
-        val s = StageView(ctx, painter, barH, desk.deskArea)
+        val wall = if (Prefs.clearBar) desk.screen else desk.deskArea
+        val s = StageView(ctx, painter, barH, wall)
         // The stage is the one window that is always there (the taskbar goes away in full screen), so it keeps the monitor awake.
         val lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0, 0, touchable = false)
         lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-        val r = VideoRoot(ctx, s, desk.deskArea)
+        val r = VideoRoot(ctx, s, wall)
         wm.addView(r, lp)
         root = r
         stage = s

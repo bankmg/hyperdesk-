@@ -26,7 +26,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
 
     private val density get() = ctx.resources.displayMetrics.density
     fun dp(v: Int) = (v * density + 0.5f).toInt()
-    val barH get() = dp(48)
+    val barH get() = dp(48 * Prefs.barPct / 100)
 
     val screen: Rect get() = wm.maximumWindowMetrics.bounds
     /** Everything above the taskbar. */

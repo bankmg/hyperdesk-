@@ -1,5 +1,8 @@
 package dev.hyperdesk
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -256,6 +259,14 @@ fun HoverBox(
 
 @Composable
 fun TaskbarContent(desk: Desk) {
+    // Shrinking the density scales the buttons, icons and clock together.
+    val d = LocalDensity.current
+    val f = Prefs.barPct / 100f
+    CompositionLocalProvider(LocalDensity provides Density(d.density * f, d.fontScale)) { TaskbarBody(desk) }
+}
+
+@Composable
+private fun TaskbarBody(desk: Desk) {
     Box(Modifier.fillMaxSize().background(if (C.clearBar) Color.Transparent else C.bar)) {
         if (!C.clearBar) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.

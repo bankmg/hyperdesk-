@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
         var white by remember { mutableStateOf(Prefs.whiteTheme) }
         var iconSize by remember { mutableStateOf(Prefs.iconSize) }
         var clearBar by remember { mutableStateOf(Prefs.clearBar) }
+        var barPct by remember { mutableStateOf(Prefs.barPct) }
         val photoPreview = remember(photoVersion) { if (Wallpaper.photo.exists()) Wallpaper.render(480, 200, -1).asImageBitmap() else null }
         var autoTouchpad by remember { mutableStateOf(Prefs.autoTouchpad) }
         var autoKeyboard by remember { mutableStateOf(Prefs.autoKeyboard) }
@@ -333,7 +334,7 @@ class MainActivity : ComponentActivity() {
                 Card("Display") {
                     Label("Interface size on the monitor", 15.sp, C.text)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (v in listOf(85, 100, 115, 130, 150)) {
+                        for (v in listOf(45, 65, 85, 100, 130, 150)) {
                             Pill("$v%", accent = scale == v) {
                                 scale = v
                                 Prefs.scale = v
@@ -396,7 +397,13 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Toggle("Transparent taskbar", "Show only the icons.", clearBar) {
+                    Label("Taskbar size (restart the desktop to apply)", 13.sp, C.dim)
+                    Row {
+                        listOf(45, 85, 100).forEach { v ->
+                            Pill("$v%", accent = barPct == v) { barPct = v; Prefs.barPct = v }
+                        }
+                    }
+                    Toggle("Transparent taskbar", "Restart the desktop to apply.", clearBar) {
                         clearBar = it; Prefs.clearBar = it; C.load()
                     }
                     Toggle("White theme", "Light taskbar and panels.", white) {

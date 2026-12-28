@@ -81,6 +81,11 @@ object Prefs {
         get() = sp.getInt("iconSize", 48)
         set(v) = sp.edit().putInt("iconSize", v).apply()
 
+    /** Taskbar size in percent. */
+    var barPct: Int
+        get() = sp.getInt("barPct", 100)
+        set(v) = sp.edit().putInt("barPct", v).apply()
+
     var clearBar: Boolean
         get() = sp.getBoolean("clearBar", false)
         set(v) = sp.edit().putBoolean("clearBar", v).apply()
