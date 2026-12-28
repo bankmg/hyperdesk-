@@ -164,6 +164,8 @@ class Decor(private val desk: Desk) {
         syncIcons()
     }
 
+    fun refreshIcons() { clearIcons(); syncIcons() }
+
     private fun clearIcons() {
         icons.values.forEach { remove(it.first) }
         icons.clear()
@@ -172,8 +174,9 @@ class Decor(private val desk: Desk) {
     private fun syncIcons() {
         val s = stage ?: return
         val d = ctx.resources.displayMetrics.density
-        val w = (84 * d).toInt()
-        val h = (92 * d).toInt()
+        val icon = (Prefs.iconSize * d).toInt()
+        val w = ((Prefs.iconSize + 36) * d).toInt()
+        val h = ((Prefs.iconSize + 44) * d).toInt()
         val area = desk.deskArea
         val rows = maxOf(1, area.height() / h)
         Prefs.desktopApps.forEachIndexed { i, pkg ->
@@ -184,7 +187,7 @@ class Decor(private val desk: Desk) {
             val view = android.widget.LinearLayout(ctx).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                addView(android.widget.ImageView(ctx).apply { setImageBitmap(app.icon.asAndroidBitmap()) }, (48 * d).toInt(), (48 * d).toInt())
+                addView(android.widget.ImageView(ctx).apply { setImageBitmap(app.icon.asAndroidBitmap()) }, icon, icon)
                 addView(android.widget.TextView(ctx).apply {
                     text = app.label
                     textSize = 12f
