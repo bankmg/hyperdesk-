@@ -3,6 +3,7 @@ package dev.hyperdesk
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Process
+import dev.hyperdesk.shell.ShellClient
 import rikka.shizuku.Shizuku
 
 /** Starts the window helper through Shizuku instead of the app's own debugging connection. */
