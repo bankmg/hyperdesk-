@@ -211,6 +211,7 @@ object Adb {
     fun start(ctx: Context, quiet: Boolean = false) {
         val now = android.os.SystemClock.uptimeMillis()
         if (working || ShellClient.connected) return
+        if (ShizukuStart.ready()) { ShizukuStart.run(ctx); return }
         if (quiet && now - lastAttempt < 20_000) return
         lastAttempt = now
         working = true

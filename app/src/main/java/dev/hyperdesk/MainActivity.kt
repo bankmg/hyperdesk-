@@ -280,6 +280,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Card("Status") {
+                    Pill("เชื่อมต่อด้วย Shizuku") { ShizukuStart.run(this@MainActivity) }
+                    if (Adb.status.isNotEmpty()) Label(Adb.status, 13.sp, C.dim, maxLines = 3)
                     StatusRow("Monitor", monitor ?: "Not connected", monitor != null)
                     StatusRow("Desktop mode", if (flags) "On" else "Off", flags) {
                         if (!flags && canWrite) Pill("Turn on", accent = true) { Sys.enableFlags(this@MainActivity); flags = Sys.flagsOn(this@MainActivity) }
