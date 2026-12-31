@@ -114,6 +114,8 @@ object C {
     /** Text colour that reads on top of [accent]. */
     val onAccent: Color get() = if (accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f > 0.6f) Color.Black else Color.White
     val accents = listOf(0xFFFF6900, 0xFF3B82F6, 0xFF22C55E, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6, 0xFFEAB308).map { it.toInt() }
+    var thai by mutableStateOf(false)
+        private set
     var glass by mutableStateOf(0)
         private set
     var clearBar by mutableStateOf(false)
@@ -122,6 +124,7 @@ object C {
     fun load() {
         clearBar = Prefs.clearBar
         glass = Prefs.glass
+        thai = Prefs.thai
         accent = Color(Prefs.accent)
         val w = Prefs.whiteTheme
         bar = Color(if (w) 0xFFF3F3F3 else 0xFF202020)
@@ -217,7 +220,7 @@ fun Label(
     text: String, size: TextUnit = 13.sp, color: Color = C.text, weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier, maxLines: Int = 1, align: TextAlign = TextAlign.Start,
 ) = BasicText(
-    text, modifier, TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align),
+    Thai.tr(text), modifier, TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align),
     maxLines = maxLines, overflow = TextOverflow.Ellipsis,
 )
 
@@ -712,7 +715,10 @@ fun QuickPanelContent(desk: Desk) {
                         wifi = on
                         ShellClient.request("sh", "svc wifi ${if (on) "enable" else "disable"}")
                     }
-                    Tile(Modifier.weight(1f), Icon.Bluetooth, "Bluetooth", bt == true) {
+                    Tile(Modifier.weight(1f), Icon.Bluetooth, "Bluetooth", bt == true, onLong = {
+                        // Long press: the system page where you pick a device.
+                        desk.startOnDesk(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                    }) {
                         val on = bt != true
                         bt = on
                         ShellClient.request("sh", "svc bluetooth ${if (on) "enable" else "disable"}")
@@ -792,7 +798,7 @@ private fun BatteryBadge(level: Int) {
 
 /** A quick-settings tile: icon and label, filled with the accent colour when on. */
 @Composable
-private fun Tile(modifier: Modifier, icon: Icon, text: String, on: Boolean, onClick: () -> Unit) {
+private fun Tile(modifier: Modifier, icon: Icon, text: String, on: Boolean, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
     val bg by animateColorAsState(if (on) C.accent else if (hovered) C.active else C.field, tween(160), label = "tile")
@@ -800,7 +806,7 @@ private fun Tile(modifier: Modifier, icon: Icon, text: String, on: Boolean, onCl
     val press by animateFloatAsState(if (hovered) 1f else 0f, tween(120), label = "tilePress")
     Row(
         modifier.graphicsLayer { scaleX = 1f + 0.015f * press; scaleY = 1f + 0.015f * press }
-            .clip(RoundedCornerShape(8.dp)).background(bg).hoverable(src).mouseClick(onClick = onClick)
+            .clip(RoundedCornerShape(8.dp)).background(bg).hoverable(src).mouseClick(onSecondary = onLong, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

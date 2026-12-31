@@ -103,6 +103,10 @@ object Prefs {
         get() = sp.getBoolean("clearBar", false)
         set(v) = sp.edit().putBoolean("clearBar", v).apply()
 
+    var thai: Boolean
+        get() = sp.getBoolean("thai", java.util.Locale.getDefault().language == "th")
+        set(v) = sp.edit().putBoolean("thai", v).apply()
+
     var whiteTheme: Boolean
         get() = sp.getBoolean("whiteTheme", false)
         set(v) = sp.edit().putBoolean("whiteTheme", v).apply()

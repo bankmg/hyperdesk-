@@ -207,6 +207,7 @@ class MainActivity : ComponentActivity() {
         onPhotoPicked = { wallpaper = -1; photoVersion++ }
         onVideoPicked = { wallpaper = -3 }
         var white by remember { mutableStateOf(Prefs.whiteTheme) }
+        var thai by remember { mutableStateOf(Prefs.thai) }
         var iconSize by remember { mutableStateOf(Prefs.iconSize) }
         var clearBar by remember { mutableStateOf(Prefs.clearBar) }
         var barPct by remember { mutableStateOf(Prefs.barPct) }
@@ -455,6 +456,9 @@ class MainActivity : ComponentActivity() {
                     }
                     Toggle("Transparent taskbar", "Restart the desktop to apply.", clearBar) {
                         clearBar = it; Prefs.clearBar = it; C.load()
+                    }
+                    Toggle("ภาษาไทย", "Thai interface", thai) {
+                        thai = it; Prefs.thai = it; C.load()
                     }
                     Toggle("White theme", "Light taskbar and panels.", white) {
                         white = it; Prefs.whiteTheme = it; C.load()
@@ -751,7 +755,7 @@ class MainActivity : ComponentActivity() {
         // Show only this page's cards; a card that no page lists goes on the first page.
         val home = pages.entries.firstOrNull { title in it.value }?.key ?: pages.keys.first()
         val q = query.trim()
-        if (if (q.isEmpty()) home != page else !title.contains(q, ignoreCase = true)) return
+        if (if (q.isEmpty()) home != page else !title.contains(q, ignoreCase = true) && !Thai.tr(title).contains(q)) return
         val shape = RoundedCornerShape(6.dp)
         Label(title, 14.sp, C.text, FontWeight.SemiBold)
         Column(
