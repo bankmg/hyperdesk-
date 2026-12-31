@@ -68,5 +68,12 @@
             android:name=".shell.HelperProvider"
             android:authorities="dev.hyperdesk.helper"
             android:exported="true" />
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="dev.hyperdesk.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
 </manifest>
