@@ -128,6 +128,15 @@ class MainActivity : ComponentActivity() {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    private var page by mutableStateOf("System")
+    private var query by mutableStateOf("")
+    private val pages = linkedMapOf(
+        "System" to listOf("Status"),
+        "Personalise" to listOf("Wallpaper", "Look"),
+        "Display" to listOf("Display", "Phone as touchpad"),
+        "Behaviour" to listOf("Behaviour"),
+        "Shortcuts" to listOf("Keyboard shortcuts", "Mouse"),
+    )
     private var onPhotoPicked: (() -> Unit)? = null
     private var onVideoPicked: (() -> Unit)? = null
     private val pickVideo = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
@@ -202,6 +211,8 @@ class MainActivity : ComponentActivity() {
         var clearBar by remember { mutableStateOf(Prefs.clearBar) }
         var barPct by remember { mutableStateOf(Prefs.barPct) }
         var glass by remember { mutableStateOf(Prefs.glass) }
+        var hud by remember { mutableStateOf(Prefs.hud) }
+        var wallClock by remember { mutableStateOf(Prefs.wallClock) }
         val photoPreview = remember(photoVersion) { if (Wallpaper.photo.exists()) Wallpaper.render(480, 200, -1).asImageBitmap() else null }
         var autoTouchpad by remember { mutableStateOf(Prefs.autoTouchpad) }
         var autoKeyboard by remember { mutableStateOf(Prefs.autoKeyboard) }
@@ -225,15 +236,39 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Adb.pairingPort) { if (Adb.pairingPort > 0) { port = Adb.pairingPort.toString(); showPair = true } }
         LaunchedEffect(Adb.status) { if (Adb.status.startsWith("Not paired")) showPair = true }
 
-        Box(Modifier.fillMaxSize().background(Color(0xFF0D0F12)).systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().background(C.bar).systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
+            Row(Modifier.widthIn(max = 940.dp).fillMaxWidth()) {
+            Column(Modifier.width(190.dp).padding(start = 12.dp, top = 22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(C.accent), contentAlignment = Alignment.Center) {
+                        Label("H", 18.sp, Color.White, FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Label("HyperDesk", 14.sp, C.text, FontWeight.SemiBold)
+                        Label("Local account", 11.sp, C.dim)
+                    }
+                }
+                Field(query, "Find a setting", Modifier.fillMaxWidth()) { query = it }
+                Spacer(Modifier.size(6.dp))
+                pages.keys.forEach { name ->
+                    val on = page == name
+                    HoverBox(Modifier.fillMaxWidth().height(38.dp), selected = on, radius = 6.dp, onClick = { page = name; query = "" }) {
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(3.dp).height(16.dp).clip(CircleShape).background(if (on) C.accent else Color.Transparent))
+                            Spacer(Modifier.width(9.dp))
+                            Label(name, 13.sp, C.text, maxLines = 1)
+                        }
+                    }
+                }
+            }
             Column(
-                Modifier.widthIn(max = 760.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Label("HyperDesk", 28.sp, C.text, FontWeight.SemiBold)
-                        Label("A desktop on your external monitor", 14.sp, C.dim)
+                        Label(if (query.isBlank()) page else "Search results", 28.sp, C.text, FontWeight.SemiBold)
                     }
                     Pill("Setup guide") { showGuide = true }
                     Spacer(Modifier.width(10.dp))
@@ -306,6 +341,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Card("Wallpaper") {
+                    Toggle("Clock on wallpaper", "Time and date over the picture or video.", wallClock) {
+                        wallClock = it; Prefs.wallClock = it
+                        DeskService.instance?.desk?.decor?.reloadWallpaper()
+                    }
                     Pill("Choose video wallpaper (MP4)", accent = wallpaper == -3) { pickVideo.launch("video/mp4") }
                     val previews = remember { Wallpaper.names.indices.map { Wallpaper.render(480, 200, it).asImageBitmap() } }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -410,6 +449,10 @@ class MainActivity : ComponentActivity() {
                             Pill(name, accent = glass == i) { glass = i; Prefs.glass = i; C.load() }
                         }
                     }
+                    Toggle("Performance HUD", "RAM, battery temperature and refresh rate.", hud) {
+                        hud = it; Prefs.hud = it
+                        DeskService.instance?.desk?.decor?.setHud(it)
+                    }
                     Toggle("Transparent taskbar", "Restart the desktop to apply.", clearBar) {
                         clearBar = it; Prefs.clearBar = it; C.load()
                     }
@@ -470,6 +513,7 @@ class MainActivity : ComponentActivity() {
                     }) { Label("github.com/${BuildConfig.REPO}", 12.sp, C.dim, modifier = Modifier.padding(horizontal = 8.dp)) }
                 }
             }
+            }
         }
     }
 
@@ -514,7 +558,7 @@ class MainActivity : ComponentActivity() {
         // Pairing succeeded (here or from the notification): move on to the last step by itself.
         LaunchedEffect(paired) { if (paired && step == 2) step = 3 }
 
-        Box(Modifier.fillMaxSize().background(Color(0xFF0D0F12)).systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().background(C.bar).systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxSize().padding(22.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     titles.indices.forEach { i ->
@@ -671,7 +715,7 @@ class MainActivity : ComponentActivity() {
     private fun GuideCard(content: @Composable () -> Unit) {
         val shape = RoundedCornerShape(16.dp)
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF16191E)).border(1.dp, C.stroke, shape).padding(16.dp),
+            Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { content() }
     }
@@ -704,12 +748,16 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Card(title: String, content: @Composable () -> Unit) {
-        val shape = RoundedCornerShape(18.dp)
+        // Show only this page's cards; a card that no page lists goes on the first page.
+        val home = pages.entries.firstOrNull { title in it.value }?.key ?: pages.keys.first()
+        val q = query.trim()
+        if (if (q.isEmpty()) home != page else !title.contains(q, ignoreCase = true)) return
+        val shape = RoundedCornerShape(6.dp)
+        Label(title, 14.sp, C.text, FontWeight.SemiBold)
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF16191E)).border(1.dp, C.stroke, shape).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().clip(shape).background(C.surface).border(1.dp, C.stroke, shape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Label(title.uppercase(), 11.sp, C.dim, FontWeight.SemiBold)
             content()
         }
     }
@@ -747,9 +795,14 @@ class MainActivity : ComponentActivity() {
                 Label(detail, 13.sp, C.dim, maxLines = 3)
             }
             Spacer(Modifier.width(12.dp))
+            Label(if (value) "On" else "Off", 13.sp, C.text)
+            Spacer(Modifier.width(10.dp))
             val knob by animateDpAsState(if (value) 20.dp else 2.dp, label = "knob")
-            Box(Modifier.size(44.dp, 26.dp).clip(CircleShape).background(if (value) C.accent else C.active)) {
-                Box(Modifier.offset(x = knob, y = 2.dp).size(22.dp).clip(CircleShape).background(Color.White))
+            Box(
+                Modifier.size(44.dp, 22.dp).clip(CircleShape).background(if (value) C.accent else Color.Transparent)
+                    .border(1.dp, if (value) C.accent else C.dim, CircleShape),
+            ) {
+                Box(Modifier.offset(x = knob + 2.dp, y = 5.dp).size(12.dp).clip(CircleShape).background(if (value) Color.White else C.dim))
             }
         }
     }
