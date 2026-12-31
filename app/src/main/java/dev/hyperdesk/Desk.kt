@@ -117,6 +117,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
         // A hair-thin strip along the top edge: pushing the pointer against it offers the way out.
         fsEdge.show(WindowManager.LayoutParams.MATCH_PARENT, dp(2), Gravity.TOP, 0, 0)
         hideSystemNav(true)
+        decor.setFullscreen(true)
         toast("Full screen · Meta+F, F11 or the top edge to leave")
         svc.scheduleRefresh(60)
     }
@@ -126,6 +127,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
         if (id == -1) return
         fullscreenId = -1
         hideSystemNav(false)
+        decor.setFullscreen(false)
         fsEdge.hide()
         ui.removeCallbacks(hideFsPill)
         fsPill.hide()

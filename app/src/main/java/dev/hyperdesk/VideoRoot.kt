@@ -13,10 +13,21 @@ import android.widget.FrameLayout
 /** Video wallpaper under the stage, clipped so it never covers a window. */
 class VideoRoot(ctx: Context, private val stage: StageView, private val area: android.graphics.Rect) : FrameLayout(ctx) {
     private var video: TextureView? = null
+    private var player: MediaPlayer? = null
+    private var ready = false
+    var fullscreen = false
+        set(v) { field = v; updatePlayback() }
+
+    private fun updatePlayback() {
+        val p = player ?: return
+        if (!ready) return
+        val covered = fullscreen || stage.wins.any { it.maximized || it.rect.contains(area) }
+        if (covered && p.isPlaying) p.pause() else if (!covered && !p.isPlaying) p.start()
+    }
 
     init {
         addView(stage)
-        stage.onScene = { invalidate() }
+        stage.onScene = { invalidate(); updatePlayback() }
         reload()
     }
 
@@ -28,7 +39,6 @@ class VideoRoot(ctx: Context, private val stage: StageView, private val area: an
         if (!on) return
         val view = TextureView(context)
         view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            private var player: MediaPlayer? = null
             private var surface: Surface? = null
 
             override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) {
@@ -41,7 +51,7 @@ class VideoRoot(ctx: Context, private val stage: StageView, private val area: an
                         isLooping = true
                         setVolume(0f, 0f)
                         setOnVideoSizeChangedListener { _, vw, vh -> crop(view, vw, vh) }
-                        setOnPreparedListener { it.start() }
+                        setOnPreparedListener { ready = true; it.start(); updatePlayback() }
                         setOnErrorListener { _, _, _ -> stage.setVideo(false); true }
                         prepareAsync()
                     }
@@ -51,6 +61,7 @@ class VideoRoot(ctx: Context, private val stage: StageView, private val area: an
             }
 
             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean {
+                ready = false
                 player?.release()
                 player = null
                 surface?.release()

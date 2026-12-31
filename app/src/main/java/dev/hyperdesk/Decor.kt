@@ -64,6 +64,7 @@ class Decor(private val desk: Desk) {
     private var handlesAt: Rect? = null
     private var stage: StageView? = null
     private var root: VideoRoot? = null
+    fun setFullscreen(v: Boolean) { root?.fullscreen = v }
     private val painter by lazy { BarPainter(ctx.resources.displayMetrics.density) }
 
     private companion object {
@@ -74,7 +75,7 @@ class Decor(private val desk: Desk) {
 
     fun start() {
         if (stage != null) return
-        val wall = if (Prefs.clearBar || Prefs.glass > 0) desk.screen else desk.deskArea
+        val wall = desk.screen // the narrow taskbar leaves wallpaper visible at both ends
         val s = StageView(ctx, painter, barH, wall)
         // The stage is the one window that is always there (the taskbar goes away in full screen), so it keeps the monitor awake.
         val lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0, 0, touchable = false)
@@ -85,7 +86,7 @@ class Decor(private val desk: Desk) {
         root = r
         stage = s
         s.onIcons = { syncIcons() }
-        s.post { syncIcons() }
+        s.post { syncIcons(); setHud(Prefs.hud) }
     }
 
     fun stop() {
@@ -96,6 +97,7 @@ class Decor(private val desk: Desk) {
         handles.clear()
         root?.let { remove(it) }
         clearIcons()
+        setHud(false)
         root = null
         stage = null
     }
@@ -166,6 +168,43 @@ class Decor(private val desk: Desk) {
     }
 
     fun refreshIcons() { clearIcons(); syncIcons() }
+
+    // Performance HUD: memory, battery and refresh rate, updated once a second.
+    private var hudView: android.widget.TextView? = null
+    private val hudTick = object : Runnable {
+        override fun run() {
+            val v = hudView ?: return
+            val mem = android.app.ActivityManager.MemoryInfo()
+            ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mem)
+            val battery = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            val temp = (battery?.getIntExtra("temperature", 0) ?: 0) / 10f
+            val used = (mem.totalMem - mem.availMem) / 1073741824f
+            v.text = "RAM %.1f / %.1f GB\nBattery %.1f °C\nDisplay %.0f Hz".format(
+                used, mem.totalMem / 1073741824f, temp, v.display?.refreshRate ?: 0f)
+            v.postDelayed(this, 1000)
+        }
+    }
+
+    fun setHud(on: Boolean) {
+        hudView?.let { it.removeCallbacks(hudTick); remove(it) }
+        hudView = null
+        if (!on || stage == null) return
+        val d = ctx.resources.displayMetrics.density
+        val view = android.widget.TextView(ctx).apply {
+            textSize = 11f
+            setTextColor(-1)
+            setBackgroundColor(0x99000000.toInt())
+            setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+        }
+        val w = (150 * d).toInt()
+        val lp = params(w, (64 * d).toInt(), desk.deskArea.right - w - (8 * d).toInt(), desk.deskArea.top + (8 * d).toInt())
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        try {
+            wm.addView(view, lp)
+            hudView = view
+            view.post(hudTick)
+        } catch (_: Exception) {}
+    }
 
     private fun clearIcons() {
         icons.values.forEach { remove(it.first) }
@@ -783,12 +822,31 @@ class StageView(ctx: Context, private val painter: BarPainter, private val barH:
         invalidate()
     }
 
+    private val clockPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = -1
+        textAlign = android.graphics.Paint.Align.CENTER
+        setShadowLayer(12f, 0f, 3f, 0x99000000.toInt())
+    }
+
+    /** Time and date drawn onto the wallpaper, above a picture or a video. */
+    private fun drawClock(c: Canvas) {
+        val now = java.util.Date()
+        val x = area.exactCenterX()
+        val y = area.top + area.height() * 0.3f
+        clockPaint.textSize = area.height() * 0.13f
+        c.drawText(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(now), x, y, clockPaint)
+        clockPaint.textSize = area.height() * 0.035f
+        c.drawText(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(now), x, y + area.height() * 0.07f, clockPaint)
+        postInvalidateDelayed(1000 - now.time % 1000)
+    }
+
     override fun onDraw(c: Canvas) {
         // Wallpaper everywhere above the taskbar that no window covers.
         c.save()
         c.clipRect(area)
         for (w in wins) c.clipOutRect(w.rect)
         if (!videoOn) c.drawBitmap(wallpaper, area.left.toFloat(), area.top.toFloat(), null)
+        if (Prefs.wallClock) drawClock(c)
         c.restore()
 
         // Chrome for each window, bottom-most first, never painting over a window stacked above it.

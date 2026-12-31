@@ -91,6 +91,14 @@ object Prefs {
         get() = sp.getInt("glass", 0)
         set(v) = sp.edit().putInt("glass", v).apply()
 
+    var wallClock: Boolean
+        get() = sp.getBoolean("wallClock", false)
+        set(v) = sp.edit().putBoolean("wallClock", v).apply()
+
+    var hud: Boolean
+        get() = sp.getBoolean("hud", false)
+        set(v) = sp.edit().putBoolean("hud", v).apply()
+
     var clearBar: Boolean
         get() = sp.getBoolean("clearBar", false)
         set(v) = sp.edit().putBoolean("clearBar", v).apply()

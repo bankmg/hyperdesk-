@@ -241,7 +241,7 @@ fun Modifier.mouseClick(onSecondary: (() -> Unit)? = null, onTertiary: (() -> Un
 
 @Composable
 fun HoverBox(
-    modifier: Modifier = Modifier, selected: Boolean = false, radius: Dp = 10.dp,
+    modifier: Modifier = Modifier, selected: Boolean = false, radius: Dp = 14.dp,
     onSecondary: (() -> Unit)? = null, onTertiary: (() -> Unit)? = null, onHover: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit, content: @Composable () -> Unit,
 ) {
@@ -277,9 +277,10 @@ private fun Modifier.glassPanel(shape: RoundedCornerShape, base: Color): Modifie
 
 @Composable
 private fun TaskbarBody(desk: Desk) {
-    val back = if (C.glass > 0) Modifier.padding(horizontal = 6.dp, vertical = 2.dp).glassPanel(RoundedCornerShape(14.dp), C.bar)
+    val back = if (C.glass > 0) Modifier.padding(horizontal = 6.dp, vertical = 2.dp).glassPanel(RoundedCornerShape(20.dp), C.bar)
         else Modifier.background(if (C.clearBar) Color.Transparent else C.bar)
-    Box(Modifier.fillMaxSize().then(back)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth(0.64f).fillMaxHeight().then(back)) {
         if (!C.clearBar && C.glass == 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.
         Row(
@@ -319,6 +320,7 @@ private fun TaskbarBody(desk: Desk) {
                 Clock()
             }
         }
+    }
     }
 }
 
