@@ -99,6 +99,10 @@ object Prefs {
         get() = sp.getBoolean("hud", false)
         set(v) = sp.edit().putBoolean("hud", v).apply()
 
+    var autoHide: Boolean
+        get() = sp.getBoolean("autoHide", true)
+        set(v) = sp.edit().putBoolean("autoHide", v).apply()
+
     var clearBar: Boolean
         get() = sp.getBoolean("clearBar", false)
         set(v) = sp.edit().putBoolean("clearBar", v).apply()

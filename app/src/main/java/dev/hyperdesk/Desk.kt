@@ -30,7 +30,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
 
     val screen: Rect get() = wm.maximumWindowMetrics.bounds
     /** Everything above the taskbar. */
-    val deskArea: Rect get() = screen.let { Rect(0, 0, it.width(), it.height() - barH) }
+    val deskArea: Rect get() = screen.let { Rect(0, 0, it.width(), it.height() - if (Prefs.autoHide) 0 else barH) }
     /** Where an app's own rectangle may go: the desk minus room for the title bar drawn above it. */
     val workArea: Rect get() = deskArea.also { it.top = decor.barH }
 
@@ -100,7 +100,25 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
 
     fun toggleFullscreen(t: Task) = if (fullscreenId == t.id) exitFullscreen() else enterFullscreen(t)
 
-    private fun showTaskbar() = taskbar.show(WindowManager.LayoutParams.MATCH_PARENT, barH, Gravity.BOTTOM, 0, 0, keepScreenOn = true)
+    /** The taskbar is a centred strip, not the whole width of the monitor. */
+    val barW: Int get() = minOf(screen.width(), dp(900))
+    val barLeft: Int get() = (screen.width() - barW) / 2
+
+    private fun showTaskbar() {
+        barEdge.hide()
+        taskbar.show(barW, barH, Gravity.BOTTOM, 0, 0, keepScreenOn = true)
+    }
+
+    // Auto-hide: a thin strip along the bottom brings the taskbar back.
+    private val barEdge = OverlayWindow(this, focusable = false) { BarEdge(this) }
+
+    fun peekTaskbar() { if (barEdge.showing) showTaskbar() }
+
+    fun tuckTaskbar() {
+        if (!Prefs.autoHide || !taskbar.showing) return
+        taskbar.hide()
+        barEdge.show(WindowManager.LayoutParams.MATCH_PARENT, dp(4), Gravity.BOTTOM, 0, 0)
+    }
 
     private fun enterFullscreen(t: Task) {
         exitFullscreen()
@@ -110,6 +128,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
         fullscreenSince = android.os.SystemClock.uptimeMillis()
         dismissPopup(); hideMenu(); hideQuick(); hideTip()
         taskbar.hide()
+        barEdge.hide()
         minimized.remove(t.id)
         val s = screen
         ShellClient.request("resize", t.id, 0, 0, s.width(), s.height())
@@ -283,6 +302,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
         ui.removeCallbacksAndMessages(null)
         decor.stop()
         taskbar.hide()
+        barEdge.hide()
         setXiaomiDots(true)
         ShellClient.request("mouse", -1)
         ShellClient.request("pointer_stop")

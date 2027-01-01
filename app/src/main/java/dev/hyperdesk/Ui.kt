@@ -268,7 +268,15 @@ fun TaskbarContent(desk: Desk) {
     // Shrinking the density scales the buttons, icons and clock together.
     val d = LocalDensity.current
     val f = Prefs.barPct / 100f
-    CompositionLocalProvider(LocalDensity provides Density(d.density * f, d.fontScale)) { TaskbarBody(desk) }
+    val src = remember { MutableInteractionSource() }
+    val hovered by src.collectIsHoveredAsState()
+    // Also restarts when the Start menu closes, so the bar stays up while the menu is open.
+    LaunchedEffect(hovered, desk.menuOpen) {
+        if (!hovered && !desk.menuOpen) { kotlinx.coroutines.delay(2000); desk.tuckTaskbar() }
+    }
+    Box(Modifier.fillMaxSize().hoverable(src)) {
+        CompositionLocalProvider(LocalDensity provides Density(d.density * f, d.fontScale)) { TaskbarBody(desk) }
+    }
 }
 
 /** Imitation liquid glass: a see-through tint, a diagonal sheen and a bright rim. */
@@ -337,7 +345,7 @@ private fun AppButton(desk: Desk, e: BarEntry) {
     }
     val indicator by animateDpAsState(if (e.focused) 18.dp else if (e.running) 6.dp else 0.dp, label = "indicator")
     HoverBox(
-        Modifier.padding(horizontal = 2.dp).size(46.dp, 42.dp).onGloballyPositioned { x = it.positionInWindow().x.toInt() },
+        Modifier.padding(horizontal = 2.dp).size(46.dp, 42.dp).onGloballyPositioned { x = it.positionInWindow().x.toInt() + desk.barLeft },
         selected = e.focused,
         onSecondary = { desk.showPopup(x, desk.menuFor(e)) },
         onTertiary = { desk.closeApp(e.pkg) },
@@ -593,6 +601,14 @@ fun FullscreenEdge(desk: Desk) {
     val hovered by src.collectIsHoveredAsState()
     LaunchedEffect(hovered) { if (hovered) desk.offerFullscreenExit() }
     Box(Modifier.fillMaxSize().hoverable(src).mouseClick { desk.offerFullscreenExit() })
+}
+
+@Composable
+fun BarEdge(desk: Desk) {
+    val src = remember { MutableInteractionSource() }
+    val hovered by src.collectIsHoveredAsState()
+    LaunchedEffect(hovered) { if (hovered) desk.peekTaskbar() }
+    Box(Modifier.fillMaxSize().hoverable(src).mouseClick { desk.peekTaskbar() })
 }
 
 @Composable

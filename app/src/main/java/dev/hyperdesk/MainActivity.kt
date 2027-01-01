@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
         var thai by remember { mutableStateOf(Prefs.thai) }
         var iconSize by remember { mutableStateOf(Prefs.iconSize) }
         var clearBar by remember { mutableStateOf(Prefs.clearBar) }
+        var autoHide by remember { mutableStateOf(Prefs.autoHide) }
         var barPct by remember { mutableStateOf(Prefs.barPct) }
         var glass by remember { mutableStateOf(Prefs.glass) }
         var hud by remember { mutableStateOf(Prefs.hud) }
@@ -455,6 +456,9 @@ class MainActivity : ComponentActivity() {
                     Toggle("Performance HUD", "RAM, battery temperature and refresh rate.", hud) {
                         hud = it; Prefs.hud = it
                         DeskService.instance?.desk?.decor?.setHud(it)
+                    }
+                    Toggle("ซ่อนแถบงานอัตโนมัติ", "ปิดแล้วเปิดเดสก์ท็อปใหม่เพื่อใช้", autoHide) {
+                        autoHide = it; Prefs.autoHide = it
                     }
                     Toggle("Transparent taskbar", "Restart the desktop to apply.", clearBar) {
                         clearBar = it; Prefs.clearBar = it; C.load()
