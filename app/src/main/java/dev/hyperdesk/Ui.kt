@@ -289,9 +289,9 @@ private fun Modifier.glassPanel(shape: RoundedCornerShape, base: Color): Modifie
 @Composable
 private fun TaskbarBody(desk: Desk) {
     val back = if (C.glass > 0) Modifier.padding(horizontal = 6.dp, vertical = 2.dp).glassPanel(RoundedCornerShape(20.dp), C.bar)
-        else Modifier.background(if (C.clearBar) Color.Transparent else C.bar)
+        else Modifier.background(if (C.clearBar) Color.Transparent else C.bar.copy(alpha = 0.85f))
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Box(Modifier.fillMaxWidth(0.64f).fillMaxHeight().then(back)) {
+    Box(Modifier.fillMaxSize().then(back)) {
         if (!C.clearBar && C.glass == 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         // Start button and apps sit in the middle of the screen; the tray stays on the right.
         Row(
@@ -301,7 +301,17 @@ private fun TaskbarBody(desk: Desk) {
         ) {
             HoverBox(Modifier.size(46.dp, 40.dp), selected = desk.menuOpen, onClick = { desk.toggleMenu() }) { StartGlyph() }
             Spacer(Modifier.width(6.dp))
-            Pill("Search") { desk.toggleMenu() }
+            HoverBox(Modifier.size(210.dp, 36.dp), radius = 18.dp, onClick = { desk.toggleMenu() }) {
+                Row(
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(C.text.copy(alpha = 0.08f))
+                        .border(1.dp, C.text.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph(Icon.Search, C.text, 16.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Label("Search", 13.sp, C.dim)
+                }
+            }
             Spacer(Modifier.width(6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 desk.entries.forEach { e -> key(e.pkg) { AppButton(desk, e) } }
@@ -328,6 +338,10 @@ private fun TaskbarBody(desk: Desk) {
                     Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(C.accent))
                     Spacer(Modifier.width(10.dp))
                 }
+                Glyph(Icon.Wifi, C.text, 16.dp)
+                Spacer(Modifier.width(8.dp))
+                Glyph(Icon.Volume, C.text, 16.dp)
+                Spacer(Modifier.width(12.dp))
                 Clock()
             }
         }

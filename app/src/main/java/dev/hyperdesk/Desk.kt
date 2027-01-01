@@ -100,8 +100,8 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
 
     fun toggleFullscreen(t: Task) = if (fullscreenId == t.id) exitFullscreen() else enterFullscreen(t)
 
-    /** The taskbar is a centred strip, not the whole width of the monitor. */
-    val barW: Int get() = minOf(screen.width(), dp(900))
+    /** The taskbar spans the monitor, as in Windows 11. */
+    val barW: Int get() = screen.width()
     val barLeft: Int get() = (screen.width() - barW) / 2
 
     private fun showTaskbar() {
